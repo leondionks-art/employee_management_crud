@@ -1,21 +1,42 @@
 <?php
-require_once 'database.php'; // Include the database connection file
+require_once __DIR__ . '/database.php';
 
-if (isset($_POST['submit'])) {
-    $name = mysqli_real_escape_string($conn, $_POST['name']);
-    $email = mysqli_real_escape_string($conn, $_POST['email']);
-    $position = mysqli_real_escape_string($conn, $_POST['position']);
+$error = '';
 
-    if (!empty($name) && !empty($email) && !empty($position)) {
-        $sql = "INSERT INTO employees (name, email, position) VALUES ('$name', '$email', '$position')";
-        if (mysqli_query($conn, $sql)) {
-            header("Location: index.php");
-            exit();
+if (!isset($conn) || !($conn instanceof mysqli)) {
+    $error = 'Koneksi database ($conn) tidak tersedia. Cek database.php.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
+    $name = trim($_POST['name'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $position = trim($_POST['position'] ?? '');
+
+    if ($name === '' || $email === '' || $position === '') {
+        $error = 'Semua field wajib diisi.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Format email tidak valid.';
+    } else {
+        $stmt = mysqli_prepare(
+            $conn,
+            "INSERT INTO employees (name, email, position) VALUES (?, ?, ?)"
+        );
+
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, "sss", $name, $email, $position);
+
+            if (mysqli_stmt_execute($stmt)) {
+                mysqli_stmt_close($stmt);
+                header("Location: index.php");
+                exit();
+            }
+
+            $error = 'Gagal menyimpan data: ' . mysqli_stmt_error($stmt);
+            mysqli_stmt_close($stmt);
+        } else {
+            $error = 'Gagal menyiapkan query: ' . mysqli_error($conn);
         }
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 
