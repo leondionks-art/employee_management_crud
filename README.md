@@ -1,2 +1,2 @@
-lucy & nino
+lucy
 
